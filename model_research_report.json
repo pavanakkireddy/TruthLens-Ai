@@ -1,0 +1,34 @@
+{
+    "project": "TruthLens AI",
+    "task": "Research and Selection of Pretrained Models",
+    "date": "2026-12-22",
+    "models": [
+        {
+            "model_name": "ForensicHub",
+            "media_type": "Image",
+            "purpose": "Fake image detection and manipulation localization",
+            "framework": "PyTorch",
+            "repository": "https://github.com/scu-zjz/ForensicHub",
+            "selection_reason": "Supports multiple image forensic detection methods",
+            "selected": true
+        },
+        {
+            "model_name": "DeepfakeBench",
+            "media_type": "Video",
+            "purpose": "Face deepfake detection",
+            "framework": "PyTorch",
+            "repository": "https://github.com/SCLBD/DeepfakeBench",
+            "selection_reason": "Provides multiple pretrained deepfake detection methods",
+            "selected": true
+        },
+        {
+            "model_name": "AASIST",
+            "media_type": "Audio",
+            "purpose": "AI-generated and spoofed speech detection",
+            "framework": "PyTorch",
+            "repository": "https://github.com/jieqiangt/AAsist",
+            "selection_reason": "Uses spectro-temporal features to detect spoofed speech",
+            "selected": true
+        }
+    ]
+}
