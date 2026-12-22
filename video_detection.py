@@ -1,23 +1,7 @@
 
 import cv2
-import torch
-from transformers import pipeline
 from PIL import Image
-
-print("===== TRUTHLENS AI =====")
-print("VIDEO DEEPFAKE DETECTION")
-
-# Load pretrained image detector
-MODEL_NAME = "umm-maybe/AI-image-detector"
-
-print("\nLoading AI model...")
-
-detector = pipeline(
-    "image-classification",
-    model=MODEL_NAME
-)
-
-print("Model loaded successfully!")
+import image_detection
 
 
 def detect_video(video_path):
@@ -25,83 +9,106 @@ def detect_video(video_path):
     cap = cv2.VideoCapture(video_path)
 
     if not cap.isOpened():
-        print("Error: Cannot open video!")
-        return
+        return {
+            "status": "error",
+            "media_type": "video",
+            "prediction": "inconclusive",
+            "confidence": None,
+            "findings": "Unable to open video."
+        }
 
-    frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    try:
+        frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
-    if frame_count <= 0:
-        print("Error: Video contains no readable frames!")
-        cap.release()
-        return
+        if frame_count <= 0:
+            return {
+                "status": "error",
+                "media_type": "video",
+                "prediction": "inconclusive",
+                "confidence": None,
+                "findings": "Video contains no readable frames."
+            }
 
-    print("\nTotal Frames:", frame_count)
+        if not image_detection.load_model():
+            return {
+                "status": "error",
+                "media_type": "video",
+                "prediction": "inconclusive",
+                "confidence": None,
+                "findings": "Image detection model could not be loaded."
+            }
 
-    scores = []
-    selected_frames = 10
+        scores = []
+        frames_to_check = min(10, frame_count)
 
-    # Select frames at regular intervals
-    for i in range(selected_frames):
+        for i in range(frames_to_check):
+            frame_number = int(i * frame_count / frames_to_check)
 
-        frame_number = int(
-            i * frame_count / selected_frames
-        )
+            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_number)
+            success, frame = cap.read()
 
-        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_number)
+            if not success:
+                continue
 
-        ret, frame = cap.read()
+            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            image = Image.fromarray(frame)
 
-        if not ret:
-            continue
+            results = image_detection.detector(image)
 
-        # Convert BGR to RGB
-        frame = cv2.cvtColor(
-            frame,
-            cv2.COLOR_BGR2RGB
-        )
-
-        image = Image.fromarray(frame)
-
-        results = detector(image)
-
-        print(f"\nFrame {i + 1}:")
-
-        for result in results:
-            print(
-                result["label"],
-                ":",
-                round(result["score"] * 100, 2),
-                "%"
+            artificial_score = next(
+                (
+                    float(item["score"])
+                    for item in results
+                    if item["label"].lower() == "artificial"
+                ),
+                None
             )
 
-        # Check actual model label mapping
-        fake_result = next(
-            (r for r in results
-             if r["label"].lower() in
-             ["artificial", "fake", "ai-generated"]),
-            None
-        )
+            if artificial_score is not None:
+                scores.append(artificial_score)
 
-        if fake_result:
-            scores.append(fake_result["score"])
+        if not scores:
+            return {
+                "status": "inconclusive",
+                "media_type": "video",
+                "prediction": "inconclusive",
+                "confidence": None,
+                "findings": "No recognized artificial label was returned."
+            }
 
-    cap.release()
+        average_score = sum(scores) / len(scores)
+        confidence = round(average_score * 100, 2)
 
-    print("\n===== VIDEO ANALYSIS =====")
+        if confidence >= 70:
+            prediction = "potentially_manipulated"
+        elif confidence > 30:
+            prediction = "inconclusive"
+        else:
+            prediction = "likely_authentic"
 
-    if not scores:
-        print("No recognized fake label found.")
-        print("Check the model's label mapping.")
-        return
+        return {
+            "status": "completed",
+            "media_type": "video",
+            "prediction": prediction,
+            "confidence": confidence,
+            "findings": (
+                f"Average artificial score across "
+                f"{len(scores)} analysed frames: {confidence}%."
+            ),
+            "frames_analysed": len(scores),
+            "model": image_detection.MODEL_NAME
+        }
 
-    average_score = sum(scores) / len(scores)
+    except Exception as error:
+        return {
+            "status": "error",
+            "media_type": "video",
+            "prediction": "inconclusive",
+            "confidence": None,
+            "findings": str(error)
+        }
 
-    print(
-        "Average selected-frame fake score:",
-        round(average_score * 100, 2),
-        "%"
-    )
-
-    print("Frames analysed:", len(scores))
+    finally:
+        cap.release()
 
 

@@ -6,7 +6,7 @@ import base64
 from datetime import datetime
 
 from router import identify_media
-from detector import analyze_media
+from agent import analyze_media
 
 # =====================================================
 # LOAD LOGO IMAGE
@@ -710,9 +710,9 @@ def show_dashboard():
                     with st.spinner("Calculating file integrity..."):
 
                         result = analyze_media(
-                            file_bytes,
-                            media_type
-                        )
+    temp_path,
+    file_bytes
+)
 
                     st.session_state.verification_result = result
                     st.session_state.verified_filename = uploaded_file.name

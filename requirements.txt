@@ -1,0 +1,9 @@
+streamlit
+torch
+transformers
+pillow
+opencv-python-headless
+soundfile
+scipy
+huggingface-hub
+numpy

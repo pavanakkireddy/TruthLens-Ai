@@ -1,29 +1,43 @@
 
-import torch
 from transformers import pipeline
 from PIL import Image
 
 # TruthLens AI - Image Detection
 
-print("===== TRUTHLENS AI =====")
-print("Image Authenticity Detection")
-
-# Load pretrained model
 MODEL_NAME = "umm-maybe/AI-image-detector"
 
-print("\nLoading pretrained model...")
-
-detector = pipeline(
-    "image-classification",
-    model=MODEL_NAME
-)
-
-print("Model loaded successfully!")
+detector = None
+model_error = None
 
 
+def load_model():
+    global detector, model_error
+
+    if detector is not None:
+        return True
+
+    try:
+        detector = pipeline(
+            "image-classification",
+            model=MODEL_NAME
+        )
+        return True
+
+    except Exception as error:
+        model_error = str(error)
+        return False
 
 
 def detect_image(image_path):
+    if not load_model():
+        return {
+            "status": "error",
+            "media_type": "image",
+            "prediction": "inconclusive",
+            "confidence": None,
+            "findings": f"Model loading failed: {model_error}"
+        }
+
     try:
         image = Image.open(image_path).convert("RGB")
         results = detector(image)
@@ -41,7 +55,7 @@ def detect_image(image_path):
                 "status": "inconclusive",
                 "media_type": "image",
                 "prediction": "inconclusive",
-                "score": None,
+                "confidence": None,
                 "findings": "Expected model labels were not returned.",
                 "raw_scores": scores
             }
@@ -59,38 +73,21 @@ def detect_image(image_path):
             "status": "completed",
             "media_type": "image",
             "prediction": prediction,
-            "model_score_percent": score,
+            "confidence": score,
             "findings": (
                 f"Artificial score: {score}%, "
                 f"Human score: {round(human_score * 100, 2)}%"
             ),
             "raw_scores": scores,
-            "model": "umm-maybe/AI-image-detector"
+            "model": MODEL_NAME
         }
 
-    except Exception as e:
+    except Exception as error:
         return {
             "status": "error",
             "media_type": "image",
             "prediction": "inconclusive",
-            "score": None,
-            "findings": str(e)
+            "confidence": None,
+            "findings": str(error)
         }
 
-
-# Enter image path
-image_path = input("\nEnter image path: ")
-
-try:
-    detect_image(image_path)
-
-except Exception as error:
-    print("Error:", error)
-
-if __name__ == "__main__":
-    path = input("Enter image path: ").strip().strip('"')
-
-    result = detect_image(path)
-
-    print("\n===== IMAGE DETECTION RESULT =====")
-    print(result)
