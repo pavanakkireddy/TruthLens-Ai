@@ -52,7 +52,27 @@ def analyze_media(file_path, file_bytes=None):
             "verdict": ai_result.get(
                 "prediction", "inconclusive"
             ),
-            "authenticity_score": None,
+            "authenticity_score": (
+    round(100 - ai_result["confidence"], 2)
+    if media_type in ["image", "video"]
+    and ai_result.get("confidence") is not None
+    and ai_result.get("status") == "completed"
+    else (
+        round(ai_result["confidence"], 2)
+        if media_type == "audio"
+        and ai_result.get("prediction") == "likely_bona_fide"
+        and ai_result.get("confidence") is not None
+        and ai_result.get("status") == "completed"
+        else (
+            round(100 - ai_result["confidence"], 2)
+            if media_type == "audio"
+            and ai_result.get("prediction") == "potentially_spoofed"
+            and ai_result.get("confidence") is not None
+            and ai_result.get("status") == "completed"
+            else None
+        )
+    )
+),
             "confidence": ai_result.get("confidence"),
             "file_hash": integrity_result.get("file_hash"),
             "explanation": [
